@@ -200,3 +200,7 @@ This is `windows=0 grok_build=0` (session isolation). If discover already sees `
 ## Ports / firewall?
 
 No inbound ports. Outbound HTTPS **443** to the relay. `gbr-agent netcheck` · [NETWORK.md](NETWORK.md).
+
+## Does it pair with 1Password or LastPass?
+
+**No.** Pair stays QR or 8-char, then `gbr-agent run`. After that, the **desktop** agent may call `op` or `lpass` on the host (already signed in), the same way Hermes uses `gbr-mcp` locally. The phone is not a vault. Do not inject secrets into listed terminals. Do not add `gbr_secret_get`. Skill: [skills/password-managers/SKILL.md](skills/password-managers/SKILL.md) · plan: [docs/PASSWORD-MANAGERS.md](docs/PASSWORD-MANAGERS.md).
