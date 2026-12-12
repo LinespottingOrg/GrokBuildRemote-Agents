@@ -23,12 +23,17 @@ const DefaultBase = "https://gbr-relay.ekobrott.workers.dev"
 // consistency. Must comfortably exceed KV convergence; dedup makes it cheap.
 const PollOverlap = 30 * time.Second
 
+// PhoneOnlineWindow is how recently a handset must have polled before the
+// computer lists it as online.
+const PhoneOnlineWindow = 90 * time.Second
+
 // Client talks to the GBR relay Worker.
 type Client struct {
 	base       string
 	httpClient *http.Client
 	mu         sync.Mutex
 	after      time.Time
+	phoneSeen  time.Time
 	key        string // per-mailbox secret, sent as X-GBR-Key
 }
 
@@ -168,10 +173,46 @@ func (c *Client) Push(ctx context.Context, mailboxID string, envelope any) error
 
 // PollResult is a batch of raw envelope objects.
 type PollResult struct {
-	OK         bool              `json:"ok"`
-	Envelopes  []json.RawMessage `json:"envelopes"`
-	Now        string            `json:"now"`
-	Error      string            `json:"error,omitempty"`
+	OK          bool              `json:"ok"`
+	Envelopes   []json.RawMessage `json:"envelopes"`
+	Now         string            `json:"now"`
+	PhoneSeenAt string            `json:"phone_seen_at,omitempty"`
+	Error       string            `json:"error,omitempty"`
+}
+
+// NotePhoneSeen records the relay's last handset poll time.
+func (c *Client) NotePhoneSeen(raw string) {
+	if c == nil {
+		return
+	}
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return
+	}
+	t, err := time.Parse(time.RFC3339Nano, raw)
+	if err != nil {
+		t, err = time.Parse(time.RFC3339, raw)
+	}
+	if err != nil {
+		return
+	}
+	c.mu.Lock()
+	c.phoneSeen = t
+	c.mu.Unlock()
+}
+
+// PhoneOnline reports whether a handset polled within window.
+func (c *Client) PhoneOnline(window time.Duration) bool {
+	if c == nil || window <= 0 {
+		return false
+	}
+	c.mu.Lock()
+	t := c.phoneSeen
+	c.mu.Unlock()
+	if t.IsZero() {
+		return false
+	}
+	return time.Since(t) <= window
 }
 
 // Poll fetches envelopes newer than the client's cursor.
@@ -226,6 +267,7 @@ func (c *Client) Poll(ctx context.Context, mailboxID, deviceID, role string) ([]
 	if err := json.Unmarshal(body, &pr); err != nil {
 		return nil, fmt.Errorf("relay poll decode: %w", err)
 	}
+	c.NotePhoneSeen(pr.PhoneSeenAt)
 	if pr.Now != "" {
 		if t, err := time.Parse(time.RFC3339Nano, pr.Now); err == nil {
 			c.mu.Lock()

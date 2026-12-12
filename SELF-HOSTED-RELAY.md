@@ -1,6 +1,10 @@
 # Self-hosted GBR relay
 
-Default production relay: `https://gbr-relay.ekobrott.workers.dev`
+**OPEN SOURCE RELAY AND AGENTS**
+
+Relay **v1.0.0**. Public Worker source: https://github.com/LinespottingPublic/gbr-relay
+
+Default hosted relay: `https://gbr-relay.ekobrott.workers.dev`
 
 Most users never need this. Self-host when you want the durable mailbox on **your** Cloudflare account (compliance, air-gapped WAN edge, or custom domain).
 

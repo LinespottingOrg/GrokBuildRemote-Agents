@@ -18,6 +18,9 @@ func TestPhonePayloadsOmitHidden(t *testing.T) {
 	if err := vis.Set("admin-shell", true, "Admin", "bash"); err != nil {
 		t.Fatal(err)
 	}
+	if err := vis.Set("proj-app", false, "Proj", "zsh"); err != nil {
+		t.Fatal(err)
+	}
 	rt := &agentRuntime{
 		vis:     vis,
 		scanner: session.NewScanner(nil, session.NewRegistry(), nil),
@@ -97,6 +100,9 @@ func TestVisibleInjectStillReachesHybridNilPanicGuard(t *testing.T) {
 	// A visible session must not be treated as hidden. We stop before Inject
 	// by using an empty text payload, which still enters the inject path.
 	vis := session.EmptyVisibility()
+	if err := vis.Set("proj-app", false, "Proj", "zsh"); err != nil {
+		t.Fatal(err)
+	}
 	rt := &agentRuntime{vis: vis, hybrid: nil}
 	env, err := grok.NewEnvelope(grok.TypeInject, "phone", "proj-app", "cmd-3", grok.InjectPayload{
 		Mode: "text",

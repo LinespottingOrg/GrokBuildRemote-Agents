@@ -22,7 +22,6 @@ import (
 	"time"
 
 	"github.com/LinespottingOrg/GrokBuildRemote-Agents/internal/core"
-	"github.com/LinespottingOrg/GrokBuildRemote-Agents/internal/inject"
 	"github.com/google/uuid"
 )
 
@@ -542,7 +541,13 @@ func (s *botServer) writeStatus(w http.ResponseWriter, r *http.Request) {
 }
 
 func botRequireKey() bool {
-	return inject.EnvTruthy(os.Getenv("GBR_BOT_REQUIRE_KEY"))
+	v := strings.TrimSpace(strings.ToLower(os.Getenv("GBR_BOT_REQUIRE_KEY")))
+	switch v {
+	case "0", "false", "off", "no":
+		return false
+	default:
+		return true
+	}
 }
 
 func botKeyPresented(r *http.Request) string {
@@ -586,8 +591,9 @@ func botSettingsPath(path string) bool {
 func (s *botServer) authorize(r *http.Request) bool {
 	presented := botKeyPresented(r)
 	require := botRequireKey()
-	// Halted agent still answers /health without a key so operators can probe.
-	if presented == "" && inject.HaltInject() && r != nil && botHealthPath(r.URL.Path) {
+	// /health stays open on loopback so a probe can see the process. It does not
+	// inject or change the roster.
+	if presented == "" && r != nil && r.Method == http.MethodGet && botHealthPath(r.URL.Path) {
 		return true
 	}
 	// Loopback-only polling control for the local tray app. isLoopback() has

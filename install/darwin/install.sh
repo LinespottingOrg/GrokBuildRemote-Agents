@@ -4,7 +4,7 @@ set -euo pipefail
 PRODUCT="Grok Build Remote"
 INSTALL_DIR="${HOME}/.local/bin"
 BINARY_NAME="gbr-agent"
-REPO="${GBR_REPO:-LinespottingOrg/GrokBuildRemote-Agents}"
+REPO="${GBR_REPO:-LinespottingPublic/gbr-agent}"
 VERSION="${GBR_VERSION:-latest}"
 
 echo "==> ${PRODUCT} (macOS)"

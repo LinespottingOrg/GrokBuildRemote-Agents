@@ -214,12 +214,16 @@ func fleetSyncBody(d core.FleetDevice) map[string]any {
 	}
 }
 
-// listPublicDevices is local first, then fleet remotes. Keys never appear
-// (has_key only). Local is always online; remotes are false when unknown.
+// listPublicDevices is local first, then a handset only when one has polled
+// recently, then fleet remotes. Keys never appear (has_key only). Local is
+// always online. Remotes are false when unknown. A handset with no fresh poll
+// is omitted.
 func (s *botServer) listPublicDevices() []map[string]any {
 	local := core.LocalIdentity(s.mailboxID, s.key != "")
-	phone := core.PhoneIdentity(s.mailboxID)
-	devs := []map[string]any{local, phone}
+	devs := []map[string]any{local}
+	if s.rt != nil && s.rt.relay != nil && s.rt.relay.PhoneOnline(relay.PhoneOnlineWindow) {
+		devs = append(devs, core.PhoneIdentity(s.mailboxID, true))
+	}
 	f, _ := core.LoadFleet()
 	if f != nil {
 		for _, d := range f.PublicDevices() {
@@ -278,7 +282,7 @@ func printStatusFleet(mailboxID string, hasKey bool) {
 	hn, _ := local["hostname"].(string)
 	fmt.Printf("  %-12s  %-10s  kind=local  class=%s  os=%s  host=%s  mailbox=%s  has_key=%s  online=true\n",
 		"local", local["name"], cls, runtime.GOOS, hn, mailboxID, hk)
-	fmt.Printf("  %-12s  %-10s  kind=app    class=phone  role=spectator\n", "phone", "paired app")
+	fmt.Printf("  %-12s  %-10s  kind=app    class=phone  role=spectator  online=only-after-poll\n", "phone", "omitted until a handset polls")
 	f, err := core.LoadFleet()
 	if err != nil || f == nil {
 		return

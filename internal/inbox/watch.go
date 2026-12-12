@@ -13,9 +13,11 @@ import (
 )
 
 const (
-	DefaultRepo   = "LinespottingOrg/grok-build-inbox"
+	// DefaultRepo is empty. GitHub steering stays off until the operator sets
+	// GBR_INBOX_REPO to their own owner/repo.
+	DefaultRepo   = ""
 	DefaultLabel  = "boss-steer"
-	DefaultAuthor = "LinespottingPrivate"
+	DefaultAuthor = ""
 	seenFileName  = "inbox-seen.json"
 )
 
@@ -63,7 +65,10 @@ type Watcher struct {
 }
 
 func New(repo, label string, gh GH) *Watcher {
-	if repo == "" {
+	if strings.TrimSpace(repo) == "" {
+		repo = strings.TrimSpace(os.Getenv("GBR_INBOX_REPO"))
+	}
+	if strings.TrimSpace(repo) == "" {
 		repo = DefaultRepo
 	}
 	if label == "" {
@@ -78,6 +83,12 @@ func New(repo, label string, gh GH) *Watcher {
 }
 
 func (w *Watcher) Tick(sessions []Session) ([]Action, error) {
+	if w == nil || strings.TrimSpace(w.Repo) == "" {
+		return nil, fmt.Errorf("inbox repo is not set; set GBR_INBOX_REPO")
+	}
+	if len(allowedInboxAuthors()) == 0 {
+		return nil, fmt.Errorf("inbox authors are not set; set GBR_INBOX_AUTHORS")
+	}
 	raw, err := w.GH("issue", "list", "--repo", w.Repo, "--label", w.Label, "--state", "open", "--limit", "50", "--json", "number,title,body,updatedAt")
 	if err != nil {
 		return nil, err
@@ -181,16 +192,17 @@ func (w *Watcher) tickIssue(iss Issue, sessions []Session) ([]Action, error) {
 	}}, nil
 }
 
-// AllowedAuthors is the comment-login allowlist (GBR_INBOX_AUTHORS or LinespottingPrivate).
+// AllowedAuthors is the comment-login allowlist from GBR_INBOX_AUTHORS.
+// An empty list allows nobody.
 func AllowedAuthors() []string {
 	return allowedInboxAuthors()
 }
 
-// allowedInboxAuthors is GBR_INBOX_AUTHORS (comma-separated) or LinespottingPrivate.
+// allowedInboxAuthors is GBR_INBOX_AUTHORS (comma-separated). Unset allows nobody.
 func allowedInboxAuthors() []string {
 	v := strings.TrimSpace(os.Getenv("GBR_INBOX_AUTHORS"))
 	if v == "" {
-		return []string{DefaultAuthor}
+		return nil
 	}
 	var out []string
 	for _, p := range strings.Split(v, ",") {
@@ -198,9 +210,6 @@ func allowedInboxAuthors() []string {
 		if p != "" {
 			out = append(out, p)
 		}
-	}
-	if len(out) == 0 {
-		return []string{DefaultAuthor}
 	}
 	return out
 }

@@ -17,10 +17,7 @@ import (
 
 func inboxEnabled() bool {
 	v := strings.TrimSpace(os.Getenv("GBR_INBOX_WATCH"))
-	if v == "0" || strings.EqualFold(v, "off") || strings.EqualFold(v, "false") {
-		return false
-	}
-	return true
+	return v == "1" || strings.EqualFold(v, "on") || strings.EqualFold(v, "true") || strings.EqualFold(v, "yes")
 }
 
 // inboxPoll is the boss-steer poll interval. Default and floor are 60s: the

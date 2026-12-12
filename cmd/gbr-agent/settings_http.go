@@ -26,7 +26,8 @@ const settingsPageHTML = `<!DOCTYPE html>
 </head>
 <body>
 <h1>Grok Build Remote</h1>
-<p>Choose which terminals this computer shows on the phone. Hidden terminals stay on this machine. The phone cannot see them or type into them. Nothing is hidden until you check it.</p>
+<p><strong>OPEN SOURCE RELAY AND AGENTS</strong></p>
+<p>Terminals stay hidden from the phone until you show them. New terminals stay hidden. A shown terminal can be hidden again. Hidden terminals stay on this machine. The phone cannot see them or type into them.</p>
 <p id="status" class="meta">Loading…</p>
 <ul id="rows"></ul>
 <script>
@@ -42,13 +43,13 @@ async function load() {
       status.textContent = 'No terminals discovered yet.';
       return;
     }
-    status.textContent = 'Checked rows are hidden from the phone.';
+    status.textContent = 'Checked rows are shown on the phone. New terminals stay hidden.';
     for (const s of sessions) {
       const li = document.createElement('li');
       const box = document.createElement('input');
       box.type = 'checkbox';
-      box.checked = !!s.hidden;
-      box.addEventListener('change', () => save(s.session_id, box.checked, status));
+      box.checked = !s.hidden;
+      box.addEventListener('change', () => save(s.session_id, !box.checked, status));
       const text = document.createElement('div');
       const title = document.createElement('div');
       title.textContent = s.title || s.session_id;
@@ -135,7 +136,7 @@ func (s *botServer) rosterSettingsRows() []map[string]any {
 				"session_id": h.SessionID,
 				"title":      h.Title,
 				"shell":      h.Shell,
-				"hidden":     true,
+				"hidden":     false,
 				"online":     false,
 			})
 		}

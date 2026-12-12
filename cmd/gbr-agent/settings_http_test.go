@@ -35,7 +35,7 @@ func TestSettingsRosterHideAndShow(t *testing.T) {
 
 	page := httptest.NewRecorder()
 	s.writeSettingsPage(page)
-	if page.Code != 200 || !strings.Contains(page.Body.String(), "Hidden terminals") {
+	if page.Code != 200 || !strings.Contains(page.Body.String(), "OPEN SOURCE RELAY AND AGENTS") {
 		t.Fatalf("page %d", page.Code)
 	}
 
@@ -45,13 +45,23 @@ func TestSettingsRosterHideAndShow(t *testing.T) {
 	if !strings.Contains(body, `"session_id":"admin-shell"`) || !strings.Contains(body, `"hidden":true`) {
 		t.Fatalf("roster %s", body)
 	}
-	if !strings.Contains(body, `"session_id":"proj-app"`) || !strings.Contains(body, `"hidden":false`) {
-		t.Fatalf("visible row missing %s", body)
+	if !strings.Contains(body, `"session_id":"proj-app"`) || !strings.Contains(body, `"hidden":true`) {
+		t.Fatalf("new terminal must stay hidden %s", body)
 	}
 
 	phone := s.rt.phoneSessionPayloads()
-	if len(phone) != 1 {
+	if len(phone) != 0 {
 		t.Fatalf("phone=%v", phone)
+	}
+	showProj := httptest.NewRequest(http.MethodPost, "/v1/settings/roster", strings.NewReader(`{"session_id":"proj-app","hidden":false}`))
+	recShow := httptest.NewRecorder()
+	s.handleRosterSettings(recShow, showProj)
+	if recShow.Code != 200 || vis.Hidden("proj-app") {
+		t.Fatalf("show %d hidden=%v", recShow.Code, vis.Hidden("proj-app"))
+	}
+	phone = s.rt.phoneSessionPayloads()
+	if len(phone) != 1 {
+		t.Fatalf("phone after show=%v", phone)
 	}
 
 	show := httptest.NewRequest(http.MethodPost, "/v1/settings/roster", strings.NewReader(`{"session_id":"admin-shell","hidden":false}`))

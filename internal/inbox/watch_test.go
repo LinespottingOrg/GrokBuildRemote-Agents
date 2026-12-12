@@ -47,7 +47,13 @@ func TestIsAgentReport(t *testing.T) {
 }
 
 func bossComment(id, body string) Comment {
-	return comment(id, DefaultAuthor, body)
+	return comment(id, "LinespottingPrivate", body)
+}
+
+func enableInboxTest(t *testing.T) {
+	t.Helper()
+	t.Setenv("GBR_INBOX_REPO", "example/inbox")
+	t.Setenv("GBR_INBOX_AUTHORS", "LinespottingPrivate")
 }
 
 func comment(id, login, body string) Comment {
@@ -57,6 +63,7 @@ func comment(id, login, body string) Comment {
 }
 
 func TestTickSeedsThenInjects(t *testing.T) {
+	enableInboxTest(t)
 	dir := t.TempDir()
 	t.Setenv("GBR_INBOX_SEEN", filepath.Join(dir, "seen.json"))
 
@@ -91,6 +98,7 @@ func TestTickSeedsThenInjects(t *testing.T) {
 }
 
 func TestTickSpawnWhenNoWindow(t *testing.T) {
+	enableInboxTest(t)
 	dir := t.TempDir()
 	t.Setenv("GBR_INBOX_SEEN", filepath.Join(dir, "seen.json"))
 	list := []Issue{{Number: 75, Title: "GBR claw compat", Body: "issue body here"}}
@@ -110,6 +118,7 @@ func TestTickSpawnWhenNoWindow(t *testing.T) {
 }
 
 func TestTickSkipsOtherAuthors(t *testing.T) {
+	enableInboxTest(t)
 	dir := t.TempDir()
 	t.Setenv("GBR_INBOX_SEEN", filepath.Join(dir, "seen.json"))
 	list := []Issue{{Number: 75, Title: "GBR claw compat", Body: "body"}}
@@ -143,6 +152,7 @@ func TestTickSkipsOtherAuthors(t *testing.T) {
 }
 
 func TestTickEmptyAuthorSkipped(t *testing.T) {
+	enableInboxTest(t)
 	dir := t.TempDir()
 	t.Setenv("GBR_INBOX_SEEN", filepath.Join(dir, "seen.json"))
 	list := []Issue{{Number: 75, Title: "GBR claw compat", Body: "body"}}
@@ -164,6 +174,7 @@ func TestTickEmptyAuthorSkipped(t *testing.T) {
 func TestTickAuthorsEnv(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("GBR_INBOX_SEEN", filepath.Join(dir, "seen.json"))
+	t.Setenv("GBR_INBOX_REPO", "example/inbox")
 	t.Setenv("GBR_INBOX_AUTHORS", "alice, bob")
 	list := []Issue{{Number: 75, Title: "GBR claw compat", Body: "body"}}
 	w := New("", "", fakeGH(t, list, []Comment{comment("c1", "alice", "old")}))
@@ -184,11 +195,17 @@ func TestTickAuthorsEnv(t *testing.T) {
 
 func TestAuthorAllowedDefault(t *testing.T) {
 	t.Setenv("GBR_INBOX_AUTHORS", "")
-	if !authorAllowed("LinespottingPrivate") || !authorAllowed("linespottingprivate") {
-		t.Fatal("default BOSS login must match case-insensitive")
+	if authorAllowed("LinespottingPrivate") || authorAllowed("octocat") || authorAllowed("") {
+		t.Fatal("unset authors must allow nobody")
 	}
-	if authorAllowed("octocat") || authorAllowed("") {
-		t.Fatal("strangers and empty must be denied")
+}
+
+func TestTickRefusesUnsetRepo(t *testing.T) {
+	t.Setenv("GBR_INBOX_REPO", "")
+	t.Setenv("GBR_INBOX_AUTHORS", "someone")
+	w := New("", "", func(args ...string) ([]byte, error) { return []byte("[]"), nil })
+	if _, err := w.Tick(nil); err == nil {
+		t.Fatal("unset repo must fail")
 	}
 }
 

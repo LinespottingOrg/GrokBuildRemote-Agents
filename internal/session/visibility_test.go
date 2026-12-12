@@ -6,13 +6,13 @@ import (
 	"testing"
 )
 
-func TestVisibilityDefaultIsAllVisible(t *testing.T) {
+func TestVisibilityDefaultIsAllHidden(t *testing.T) {
 	v, err := OpenVisibility(filepath.Join(t.TempDir(), "missing.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v.Hidden("admin-shell") {
-		t.Fatal("missing file must leave every session visible")
+	if !v.Hidden("admin-shell") {
+		t.Fatal("missing file must hide every session from the phone")
 	}
 	if got := v.List(); len(got) != 0 {
 		t.Fatalf("list=%v", got)
@@ -28,7 +28,7 @@ func TestVisibilityPersistsAcrossReopen(t *testing.T) {
 	if err := v.Set("admin-shell", true, "Administrator", "bash"); err != nil {
 		t.Fatal(err)
 	}
-	if err := v.Set("proj-app", false, "", ""); err != nil {
+	if err := v.Set("proj-app", false, "Proj", "zsh"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -40,22 +40,22 @@ func TestVisibilityPersistsAcrossReopen(t *testing.T) {
 		t.Fatal("hide did not survive reopen")
 	}
 	if again.Hidden("proj-app") {
-		t.Fatal("visible session was stored as hidden")
+		t.Fatal("shown session was stored as hidden")
 	}
 	listed := again.List()
-	if len(listed) != 1 || listed[0].SessionID != "admin-shell" || listed[0].Title != "Administrator" {
+	if len(listed) != 1 || listed[0].SessionID != "proj-app" || listed[0].Title != "Proj" {
 		t.Fatalf("list=%+v", listed)
 	}
 
-	if err := again.Set("admin-shell", false, "", ""); err != nil {
+	if err := again.Set("proj-app", true, "", ""); err != nil {
 		t.Fatal(err)
 	}
 	third, err := OpenVisibility(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if third.Hidden("admin-shell") {
-		t.Fatal("unhide did not survive reopen")
+	if !third.Hidden("proj-app") {
+		t.Fatal("hide did not survive reopen")
 	}
 }
 
@@ -78,7 +78,7 @@ func TestVisibilityIgnoresCorruptAndKeepsFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := OpenVisibility(path); err == nil {
-		t.Fatal("corrupt file must error so the caller can keep all-visible without wiping it")
+		t.Fatal("corrupt file must error so the caller can keep all-hidden without wiping it")
 	}
 	buf, err := os.ReadFile(path)
 	if err != nil {
@@ -96,5 +96,11 @@ func TestEmptyVisibilitySetDoesNotPanic(t *testing.T) {
 	}
 	if !v.Hidden("admin-shell") {
 		t.Fatal("memory store should remember the hide")
+	}
+	if err := v.Set("proj-app", false, "Proj", "zsh"); err != nil {
+		t.Fatal(err)
+	}
+	if v.Hidden("proj-app") {
+		t.Fatal("memory store should remember a show")
 	}
 }

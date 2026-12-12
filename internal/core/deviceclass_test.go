@@ -108,8 +108,8 @@ func TestLocalAndPhoneIdentity(t *testing.T) {
 	if local["id"] != "local" || local["class"] != ClassLaptop || local["impl"] != "gbr" {
 		t.Fatalf("local %+v", local)
 	}
-	phone := PhoneIdentity("gbr-x")
-	if phone["class"] != ClassPhone || phone["kind"] != "app" || phone["role"] != "spectator" {
+	phone := PhoneIdentity("gbr-x", false)
+	if phone["class"] != ClassPhone || phone["kind"] != "app" || phone["role"] != "spectator" || phone["online"] != false {
 		t.Fatalf("phone %+v", phone)
 	}
 }

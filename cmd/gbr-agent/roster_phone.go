@@ -10,7 +10,7 @@ import (
 
 func (rt *agentRuntime) phoneSessionHidden(id string) bool {
 	if rt == nil || rt.vis == nil {
-		return false
+		return true
 	}
 	return rt.vis.Hidden(strings.TrimSpace(id))
 }

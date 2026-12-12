@@ -27,7 +27,7 @@
 const MAX_QUEUE = 500;
 const MAX_TRACE = 400;
 const TRACE_TTL = 60 * 60 * 24 * 7; // 7 days
-const RELAY_VERSION = "0.6.0";
+const RELAY_VERSION = "1.0.0";
 const DEVICE_CLASSES = ["phone", "linux", "pc", "laptop", "mac_mini"];
 const MAX_FLEET = 32;
 const BOT_INJECT_WINDOW_MS = 60 * 1000;
@@ -550,6 +550,9 @@ export class MailboxQueue {
     // poll — DO storage.list is strongly consistent, unlike KV list
     const after = url.searchParams.get("after") || "";
     const role = url.searchParams.get("role") || "agent";
+    if (role === "mobile" || role === "phone" || role === "ios" || role === "android") {
+      await this.state.storage.put("phone_seen_at", new Date().toISOString());
+    }
     const all = await this.state.storage.list({ prefix: "e:" });
 
     const afterMs = after ? Date.parse(after) : 0;
@@ -566,7 +569,11 @@ export class MailboxQueue {
       }
       out.push(envl);
     }
-    return jsonResponse({ ok: true, envelopes: out });
+    let phone_seen_at = "";
+    if (role === "agent") {
+      phone_seen_at = (await this.state.storage.get("phone_seen_at")) || "";
+    }
+    return jsonResponse({ ok: true, envelopes: out, phone_seen_at });
   }
 
   /** Drop superseded roster envelopes so name/count changes stay current. */
@@ -672,7 +679,12 @@ async function handlePoll(env, ctx, mailboxId, url, request) {
       detail: `delivered=${out.length} role=${role}`,
     });
   }
-  return json({ ok: true, envelopes: out, now: new Date().toISOString() });
+  return json({
+    ok: true,
+    envelopes: out,
+    now: new Date().toISOString(),
+    phone_seen_at: body.phone_seen_at || "",
+  });
 }
 
 /** Drop processed envelopes by command_id (agent ack after inject). */

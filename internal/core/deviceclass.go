@@ -215,8 +215,9 @@ func LocalIdentity(mailboxID string, hasKey bool) map[string]any {
 	}
 }
 
-// PhoneIdentity is the spectator app on this mailbox. Injects are refused.
-func PhoneIdentity(mailboxID string) map[string]any {
+// PhoneIdentity is the handset app on this mailbox. Injects are refused.
+// online is true only when a handset has polled the relay inside the fresh window.
+func PhoneIdentity(mailboxID string, online bool) map[string]any {
 	return map[string]any{
 		"id":         "phone",
 		"name":       "paired phone / tablet app",
@@ -225,7 +226,7 @@ func PhoneIdentity(mailboxID string) map[string]any {
 		"os":         "mobile",
 		"mailbox_id": mailboxID,
 		"has_key":    false,
-		"online":     true,
+		"online":     online,
 		"impl":       "gbr-app",
 		"role":       "spectator",
 	}

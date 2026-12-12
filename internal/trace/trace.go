@@ -4,14 +4,13 @@
 // carries the same command_id. Each participant stamps a hop event with that id,
 // so a single command can be reconstructed end-to-end from either side.
 //
-// Events are written as JSONL to ~/.gbr/logs/agent-YYYY-MM-DD.jsonl and, unless
-// disabled, mirrored to the relay trace ring buffer so the live viewer can show
-// all three hops in one timeline.
+// Events are written as JSONL to ~/.gbr/logs/agent-YYYY-MM-DD.jsonl. The relay
+// mirror is off until GBR_TRACE_REMOTE=1.
 //
 // Environment:
 //
 //	GBR_TRACE=0         disable tracing entirely
-//	GBR_TRACE_REMOTE=0  local file only, never push to relay
+//	GBR_TRACE_REMOTE=1  also push the trace to the relay
 //	GBR_LOG_DIR=<path>  override log directory
 package trace
 
@@ -107,6 +106,11 @@ func envOff(key string) bool {
 	return v == "0" || v == "false" || v == "off" || v == "no"
 }
 
+func envOn(key string) bool {
+	v := strings.TrimSpace(strings.ToLower(os.Getenv(key)))
+	return v == "1" || v == "true" || v == "on" || v == "yes"
+}
+
 // New builds a Logger. It never returns nil; on failure it returns a
 // disabled logger so callers can emit unconditionally.
 func New(cfg Config) *Logger {
@@ -122,7 +126,7 @@ func New(cfg Config) *Logger {
 	l := &Logger{
 		cfg:     cfg,
 		enabled: !envOff("GBR_TRACE"),
-		remote:  !envOff("GBR_TRACE_REMOTE") && cfg.MailboxID != "" && cfg.RelayBase != "",
+		remote:  envOn("GBR_TRACE_REMOTE") && cfg.MailboxID != "" && cfg.RelayBase != "",
 		ch:      make(chan Event, 512),
 		done:    make(chan struct{}),
 		http:    &http.Client{Timeout: 10 * time.Second},

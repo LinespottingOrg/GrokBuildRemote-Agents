@@ -111,8 +111,8 @@ Restart=on-failure
 RestartSec=3
 Environment=PATH=/usr/local/bin:/usr/bin:/bin
 {{if .RelayURL}}Environment=GBR_RELAY_URL={{.RelayURL}}
-{{end}}# Hub PCs should set GBR_BOT_REQUIRE_KEY=1 (or true/on). Default off for MCP.
-# Environment=GBR_BOT_REQUIRE_KEY=1
+{{end}}# Loopback control requires the mailbox key. Set GBR_BOT_REQUIRE_KEY=0 to open it.
+# Environment=GBR_BOT_REQUIRE_KEY=0
 # Uncomment if DISPLAY needed for xdotool:
 # Environment=DISPLAY=:0
 

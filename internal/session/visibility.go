@@ -10,14 +10,15 @@ import (
 	"sync"
 )
 
-// Visibility persists which session ids are hidden from the phone roster.
-// Missing file means every session is visible, so existing pairings stay unchanged.
+// Visibility persists which session ids are shown on the phone roster.
+// A missing file hides every session. A terminal reaches the phone only after
+// the user shows it. New sessions stay hidden.
 // Default path: $HOME/.gbr/roster-visibility.json
 type Visibility struct {
 	path string
 
-	mu     sync.RWMutex
-	hidden map[string]hiddenMeta
+	mu    sync.RWMutex
+	shown map[string]hiddenMeta
 }
 
 type hiddenMeta struct {
@@ -26,10 +27,10 @@ type hiddenMeta struct {
 }
 
 type visibilityFile struct {
-	Hidden map[string]hiddenMeta `json:"hidden"`
+	Shown map[string]hiddenMeta `json:"shown"`
 }
 
-// HiddenSession is one persisted hide, including sessions that are not open right now.
+// HiddenSession is one session the user has shown to the phone, including sessions that are not open right now.
 type HiddenSession struct {
 	SessionID string
 	Title     string
@@ -51,20 +52,20 @@ func DefaultVisibilityPath() string {
 	return filepath.Join(home, ".gbr", "roster-visibility.json")
 }
 
-// EmptyVisibility is an in-memory all-visible store. Set is a no-op.
+// EmptyVisibility is an in-memory all-hidden store.
 func EmptyVisibility() *Visibility {
-	return &Visibility{hidden: map[string]hiddenMeta{}}
+	return &Visibility{shown: map[string]hiddenMeta{}}
 }
 
 // OpenVisibility loads path. An empty path uses DefaultVisibilityPath.
-// A missing file is an empty (all-visible) store.
+// A missing file hides every session from the phone.
 func OpenVisibility(path string) (*Visibility, error) {
 	if path == "" {
 		path = DefaultVisibilityPath()
 	}
 	v := &Visibility{
-		path:   path,
-		hidden: map[string]hiddenMeta{},
+		path:  path,
+		shown: map[string]hiddenMeta{},
 	}
 	if err := v.Load(); err != nil {
 		return nil, err
@@ -80,15 +81,15 @@ func (v *Visibility) Path() string {
 	return v.path
 }
 
-// Load reads the file. A missing file leaves the store all-visible.
+// Load reads the file. A missing file leaves every session hidden.
 func (v *Visibility) Load() error {
 	if v == nil {
 		return errors.New("session: nil visibility")
 	}
 	if v.path == "" {
 		v.mu.Lock()
-		if v.hidden == nil {
-			v.hidden = map[string]hiddenMeta{}
+		if v.shown == nil {
+			v.shown = map[string]hiddenMeta{}
 		}
 		v.mu.Unlock()
 		return nil
@@ -97,7 +98,7 @@ func (v *Visibility) Load() error {
 	if err != nil {
 		if os.IsNotExist(err) {
 			v.mu.Lock()
-			v.hidden = map[string]hiddenMeta{}
+			v.shown = map[string]hiddenMeta{}
 			v.mu.Unlock()
 			return nil
 		}
@@ -105,7 +106,7 @@ func (v *Visibility) Load() error {
 	}
 	if len(strings.TrimSpace(string(data))) == 0 {
 		v.mu.Lock()
-		v.hidden = map[string]hiddenMeta{}
+		v.shown = map[string]hiddenMeta{}
 		v.mu.Unlock()
 		return nil
 	}
@@ -113,8 +114,8 @@ func (v *Visibility) Load() error {
 	if err := json.Unmarshal(data, &f); err != nil {
 		return fmt.Errorf("session: parse %s: %w", v.path, err)
 	}
-	m := make(map[string]hiddenMeta, len(f.Hidden))
-	for id, meta := range f.Hidden {
+	m := make(map[string]hiddenMeta, len(f.Shown))
+	for id, meta := range f.Shown {
 		id = strings.TrimSpace(id)
 		if !ValidSessionID(id) {
 			continue
@@ -124,28 +125,28 @@ func (v *Visibility) Load() error {
 		m[id] = meta
 	}
 	v.mu.Lock()
-	v.hidden = m
+	v.shown = m
 	v.mu.Unlock()
 	return nil
 }
 
-// Hidden reports whether id is hidden from the phone. Unknown ids are visible.
+// Hidden reports whether id is hidden from the phone. Unknown ids are hidden.
 func (v *Visibility) Hidden(id string) bool {
 	if v == nil {
-		return false
+		return true
 	}
 	id = strings.TrimSpace(id)
 	if id == "" {
-		return false
+		return true
 	}
 	v.mu.RLock()
 	defer v.mu.RUnlock()
-	_, ok := v.hidden[id]
-	return ok
+	_, ok := v.shown[id]
+	return !ok
 }
 
 // Set records or clears a hide and writes the file.
-// Hiding persists across agent restart for the same session id.
+// hidden=false shows the session on the phone. That choice survives restart.
 func (v *Visibility) Set(id string, hidden bool, title, shell string) error {
 	if v == nil {
 		return errors.New("session: nil visibility")
@@ -155,34 +156,34 @@ func (v *Visibility) Set(id string, hidden bool, title, shell string) error {
 		return fmt.Errorf("session: invalid session_id %q", id)
 	}
 	v.mu.Lock()
-	if v.hidden == nil {
-		v.hidden = map[string]hiddenMeta{}
+	if v.shown == nil {
+		v.shown = map[string]hiddenMeta{}
 	}
 	if hidden {
-		meta := v.hidden[id]
+		delete(v.shown, id)
+	} else {
+		meta := v.shown[id]
 		if strings.TrimSpace(title) != "" {
 			meta.Title = strings.TrimSpace(title)
 		}
 		if strings.TrimSpace(shell) != "" {
 			meta.Shell = strings.TrimSpace(shell)
 		}
-		v.hidden[id] = meta
-	} else {
-		delete(v.hidden, id)
+		v.shown[id] = meta
 	}
 	v.mu.Unlock()
 	return v.Save()
 }
 
-// List returns persisted hides. Order is not significant.
+// List returns sessions shown to the phone. Order is not significant.
 func (v *Visibility) List() []HiddenSession {
 	if v == nil {
 		return nil
 	}
 	v.mu.RLock()
 	defer v.mu.RUnlock()
-	out := make([]HiddenSession, 0, len(v.hidden))
-	for id, meta := range v.hidden {
+	out := make([]HiddenSession, 0, len(v.shown))
+	for id, meta := range v.shown {
 		out = append(out, HiddenSession{SessionID: id, Title: meta.Title, Shell: meta.Shell})
 	}
 	return out
@@ -197,9 +198,9 @@ func (v *Visibility) Save() error {
 		return nil
 	}
 	v.mu.RLock()
-	f := visibilityFile{Hidden: make(map[string]hiddenMeta, len(v.hidden))}
-	for id, meta := range v.hidden {
-		f.Hidden[id] = meta
+	f := visibilityFile{Shown: make(map[string]hiddenMeta, len(v.shown))}
+	for id, meta := range v.shown {
+		f.Shown[id] = meta
 	}
 	path := v.path
 	v.mu.RUnlock()

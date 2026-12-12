@@ -14,6 +14,7 @@ import (
 )
 
 func TestBotAuthorizeLoopbackOpen(t *testing.T) {
+	t.Setenv("GBR_BOT_REQUIRE_KEY", "0")
 	s := &botServer{key: "secret"}
 	r := httptest.NewRequest(http.MethodGet, "/", nil)
 	if !s.authorize(r) {
@@ -56,11 +57,24 @@ func TestBotAuthorizeRequireKey(t *testing.T) {
 }
 
 func TestBotAuthorizeRequireKeyFalsey(t *testing.T) {
-	t.Setenv("GBR_BOT_REQUIRE_KEY", "yes")
+	t.Setenv("GBR_BOT_REQUIRE_KEY", "0")
 	s := &botServer{key: "secret"}
 	r := httptest.NewRequest(http.MethodGet, "/", nil)
 	if !s.authorize(r) {
-		t.Fatal("yes is not 1/true/on — loopback stays open")
+		t.Fatal("0 must leave loopback open")
+	}
+}
+
+func TestBotAuthorizeRequiresKeyByDefault(t *testing.T) {
+	t.Setenv("GBR_BOT_REQUIRE_KEY", "")
+	s := &botServer{key: "secret"}
+	r := httptest.NewRequest(http.MethodPost, "/v1/inject", nil)
+	if s.authorize(r) {
+		t.Fatal("inject must require a key when GBR_BOT_REQUIRE_KEY is unset")
+	}
+	health := httptest.NewRequest(http.MethodGet, "/health", nil)
+	if !s.authorize(health) {
+		t.Fatal("health must stay open without a key")
 	}
 }
 

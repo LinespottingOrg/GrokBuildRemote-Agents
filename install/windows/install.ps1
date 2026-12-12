@@ -25,7 +25,7 @@ if (Test-Path $repoDist) {
   Write-Host "Using GBR_AGENT_PATH: $src"
 } else {
   # Download from GitHub release (private repo needs GH_TOKEN)
-  $repo = if ($env:GBR_REPO) { $env:GBR_REPO } else { "LinespottingOrg/GrokBuildRemote-Agents" }
+  $repo = if ($env:GBR_REPO) { $env:GBR_REPO } else { "LinespottingPublic/gbr-agent" }
   $tag = if ($env:GBR_VERSION) { $env:GBR_VERSION } else { "latest" }
   $asset = "gbr-agent-windows-amd64.exe"
   $headers = @{ "User-Agent" = "gbr-install" }

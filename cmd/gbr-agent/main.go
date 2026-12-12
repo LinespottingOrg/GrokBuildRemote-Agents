@@ -45,7 +45,7 @@ import (
 )
 
 var (
-	version = "0.6.7"
+	version = "1.0.0"
 	commit  = "none"
 	date    = "unknown"
 )
@@ -185,17 +185,19 @@ Environment:
                                 set the same URL on the phone for self-hosted relay)
   GBR_BASE_URL / XAI_BASE_URL   xAI base (legacy Mode B)
   GBR_TRACE=0                   disable hop tracing entirely
-  GBR_TRACE_REMOTE=0            trace to local file only (no relay mirror)
+  GBR_TRACE_REMOTE=1            also mirror the trace to the relay (default off)
   GBR_LOG_DIR                   override log directory
   GBR_OPEN_CWD                  clone root for spawned grok (Mac: ~/Developer, PC: C:\\pc-build)
   GBR_BOT_PORT                  localhost bot HTTP port (default 8788, 0=off)
-  GBR_BOT_REQUIRE_KEY=1|true|on require mailbox key even on 127.0.0.1
-                                (default off for MCP/loopback; set on hub/service)
-  GBR_INBOX_WATCH=0             disable GitHub boss-steer → inject (also -no-inbox-watch)
-  GBR_INBOX_REPO                default LinespottingOrg/grok-build-inbox
+  GBR_BOT_REQUIRE_KEY=0|false|off|no
+                                allow loopback control without the mailbox key
+                                (default on: inject and fleet writes need X-GBR-Key)
+  GBR_INBOX_WATCH=1|true|on     poll a GitHub repo and inject matching comments
+                                (default off; also requires GBR_INBOX_REPO and GBR_INBOX_AUTHORS)
+  GBR_INBOX_REPO                owner/repo to watch (no default)
   GBR_INBOX_LABEL               default boss-steer
-  GBR_INBOX_POLL                default 20s
-  GBR_INBOX_AUTHORS             comma logins allowed to inject (default LinespottingPrivate)
+  GBR_INBOX_POLL                default 60s
+  GBR_INBOX_AUTHORS             comma logins allowed to inject (no default; empty allows nobody)
   GBR_INJECT_HALT=1             kill-switch: refuse all injects (no approval cards)
   GBR_INJECT_MAX=N              cap injects per session / 2 min (0 = halt)
   GBR_NO_AUTO_OPEN=1            refuse agent-spawned grok consoles
@@ -203,7 +205,7 @@ Environment:
 
 Device identity: %%USERPROFILE%%\.gbr\device.json
 Sessions rename: %%USERPROFILE%%\.gbr\sessions.json
-Roster hide:     %%USERPROFILE%%\.gbr\roster-visibility.json  (default: every session visible)
+Roster show:     %%USERPROFILE%%\.gbr\roster-visibility.json  (default: every session hidden from the phone)
 Inject dedup:    %%USERPROFILE%%\.gbr\seen.json
 Trace log:       %%USERPROFILE%%\.gbr\logs\agent-YYYY-MM-DD.jsonl
 
@@ -354,7 +356,7 @@ Lock file: %s
 	}
 	vis, visErr := session.OpenVisibility("")
 	if visErr != nil {
-		slog.Warn("roster visibility unreadable; keeping every session visible", "err", visErr)
+		slog.Warn("roster visibility unreadable; keeping every session hidden from the phone", "err", visErr)
 		vis = session.EmptyVisibility()
 	}
 	reg := session.NewRegistry()
