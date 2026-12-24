@@ -24,7 +24,15 @@ func trayRunsOnMain() bool {
 }
 
 func runTrayBlocking(port int, agent func()) {
-	tray := systray.New().
+	tray, err := systray.New(nil)
+	if err != nil {
+		slog.Warn("tray init failed", "err", err, "settings", settingsURL(port))
+		if agent != nil {
+			agent()
+		}
+		return
+	}
+	tray.
 		SetAppName("Grok Build Remote").
 		SetIcon(trayIconPNG).
 		SetTooltip("Grok Build Remote settings").

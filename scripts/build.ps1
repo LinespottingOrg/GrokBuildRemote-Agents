@@ -14,7 +14,7 @@ $Root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 Set-Location $Root
 
 if (-not (Get-Command go -ErrorAction SilentlyContinue)) {
-    Write-Error "Go toolchain not found on PATH. Install Go 1.22+ from https://go.dev/dl/"
+    Write-Error "Go toolchain not found on PATH. Install Go 1.27+ from https://go.dev/dl/"
     exit 1
 }
 
